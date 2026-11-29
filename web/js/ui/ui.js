@@ -582,7 +582,7 @@ function showStats(){
     ['Three-star levels', `${LEVELS.filter(l=>Save.data.stars[l.gi]===3).length} of ${LEVELS.length}`],
     ['Games won', n(s.wins)], ['Games lost', n(s.losses)], ['Win rate', games ? Math.round(s.wins/games*100)+'%' : '—'],
     ['Pests squashed', n(s.kills)], ['Bosses beaten', n(s.bossKills)], ['Seeds from Sunflowers', n(s.flowerSeeds)],
-    ['Pests hit by the Sprayer', n(s.sprayHits)], ['Times Fertilizer or Compost was used', n(s.ferts)], ['Birds scared off', n(s.scares)],
+    ['Pests hit by the Sprayer', n(s.sprayHits)], ['Times Fertilizer or Compost was used', n(s.ferts)], ['Crows thrown by Scarecrows', n(s.scares)],
     ['Things cleared out of the way', n(s.clears)], ['Wins on Hard', n(s.toughWins)],
     ['Diary pages written', `${DIARY.filter(pageWritten).length} of ${DIARY.length}`],
     ['Endless Garden best wave', n(Save.data.endless.best)], ['Endless Garden runs', n(Save.data.endless.runs)],

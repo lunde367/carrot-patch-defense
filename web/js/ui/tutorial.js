@@ -66,7 +66,7 @@ export function startShedTour(inShed){
       target:'.star-count', button:'Next' },
     { text:'Each upgrade costs stars, shown on its button. Tap one you can afford to buy it.',
       target:() => document.querySelector('.perk button:not([disabled])'), until:'perk' },
-    { text:'Bought! The bars under an upgrade show how many tiers you own. Changed your mind? Refund all stars any time and pick again.',
+    { text:'Bought! The bars under an upgrade show how many tiers you own. Changed your mind? You can refund all your stars after a short ad and pick again.',
       target:'[data-go="refund"]', button:'Got it' },
   ];
   shedCoach.start(inShed ? steps.slice(1) : steps);

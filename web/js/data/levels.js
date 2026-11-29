@@ -159,7 +159,7 @@ export const CHAPTERS = [
     { name:'First Rain', season:'spring', boss:'bullfrog',
       pts:[[2.5,-0.6],[2.5,3.5],[6.5,3.5],[6.5,8.5],[3.5,8.5],[3.5,13.2]],   // a short, gentle stream bed
       pool:[['puddleslug',1,3],['frog',2,2]],
-      intro:'Pests slow down in the rain, and every plant gets a drink. No more spraying: the bees are back.' },
+      intro:'Pests slow down in the rain, and every plant gets a drink. No more spraying: this garden runs on rain and compost now.' },
     { name:'Puddles', waves:9, season:'summer', boss:'mudcrab',
       flood:{ waves:[4,6], pts:[[4.5,-0.6],[4.5,11.5],[6.5,11.5],[6.5,13.2]] },   // the creek runs straight down and skips the whole loop
       pts:[[4.5,-0.6],[4.5,8.5],[7.5,8.5],[7.5,4.5],[1.5,4.5],[1.5,11.5],[6.5,11.5],[6.5,13.2]],
