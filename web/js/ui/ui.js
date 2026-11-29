@@ -170,7 +170,9 @@ function paintDiff(){ const b=$('diffBadge'); b.hidden = G.diffId==='normal' || 
 function showPartCard(n){
   const P=PARTS[n-1]; Save.data.parts[n]=true; Save.commit();
   if (G.S) G.S.paused=true;
-  overlay(`<div class="part-card" style="--part:${P.tint}">${P.before?`<p class="part-before">${P.before}</p>`:''}<canvas class="diary-art part-art" data-scene="part-${n}"></canvas><span>Part ${n}</span><h2>${P.name}</h2></div>
+  // Part 4 puts the Sprayer away: say so here, since not everyone opens the Garden Shed
+  const shedNews = n===4 ? `<p class="part-note">The Sprayer is put away for good. ${sprayStars() ? `The ★ ${sprayStars()} you spent on its upgrades are back to spend, and new` : 'New'} Garden Shed upgrades have opened.</p>` : '';
+  overlay(`<div class="part-card" style="--part:${P.tint}">${P.before?`<p class="part-before">${P.before}</p>`:''}<canvas class="diary-art part-art" data-scene="part-${n}"></canvas><span>Part ${n}</span><h2>${P.name}</h2>${shedNews}</div>
     <div class="row"><button class="btn main" data-go="part-ok">Begin</button></div>`);
   $('over').classList.add('part-over'); paintScenes($('over'));
   Audio.play('wave');

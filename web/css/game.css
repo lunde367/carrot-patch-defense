@@ -533,3 +533,6 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after{
 .board .fert-btn{ bottom:calc(var(--tools-y, 0px) + 100px) }
 .board .fert-btn.solo{ bottom:calc(var(--tools-y, 0px) + 20px) }
 .board .offer-pill.small, .board.spray-left .offer-pill.small{ top:auto; right:auto; left:50%; transform:translateX(-50%); bottom:12px }
+
+/* the Part 4 card's note about the Sprayer's stars coming back */
+.part-card .part-note{ margin:10px auto 0; max-width:30ch; font-size:.9rem; line-height:1.35; opacity:.9; text-wrap:balance }
