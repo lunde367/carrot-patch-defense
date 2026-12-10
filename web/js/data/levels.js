@@ -49,7 +49,7 @@ export const CHAPTERS = [
     { name:'Sprouting', waves:7, season:'spring', boss:'bigmouse',
       pts:[[-0.6,2.5],[6.5,2.5],[6.5,6.5],[2.5,6.5],[2.5,10.5],[5.5,10.5],[5.5,13.2]],   // in through the side gate
       pool:[['babymouse',1,3],['mouse',2,2]],
-      intro:'Baby mice are scurrying in. They’re quick but fragile.' },
+      intro:'Baby mice are scurrying in. They’re quick but fragile. A Dairy Cow has wandered over from the farm next door: she flings cow pats, and the pests hate the smell.' },
     { name:'Deep Roots', waves:9, season:'summer', boss:'molemom', soft:[4,7],
       cols:11, rows:17, pts:[[1.5,-0.6],[1.5,5.5],[5.5,5.5],[5.5,1.5],[9.5,1.5],[9.5,9.5],[3.5,9.5],[3.5,13.5],[7.5,13.5],[7.5,16.2]],   // a big field with a long wander
       pool:[['mouse',1,3],['vole',2,2],['mole',3,1.5]],
@@ -155,7 +155,7 @@ export const CHAPTERS = [
       intro:'The Blight is everything the spray and the poison left behind. Protect the last seeds. If they make it, the garden can come back.' },
   ]},
   { id:'rain', name:'Rain Garden', crop:'radish', cropPlural:'radishes', pests:'Froghoppers & mud snails', grass:['#9fcc86','#95c27c'],
-    act:4, mood:'regrow', rain:[2,4,6], levels:[
+    act:4, mood:'regrow', rain:[2,4,6], crowd:1.25, levels:[
     { name:'First Rain', season:'spring', boss:'bullfrog',
       pts:[[2.5,-0.6],[2.5,3.5],[6.5,3.5],[6.5,8.5],[3.5,8.5],[3.5,13.2]],   // a short, gentle stream bed
       pool:[['puddleslug',1,3],['frog',2,2]],
@@ -172,11 +172,11 @@ export const CHAPTERS = [
       intro:'The creek floods again and again, straight down the middle. An old snapping turtle is riding it in.' },
   ]},
   { id:'meadow', name:'Wildflower Meadow', crop:'bloom', cropPlural:'wildflowers', pests:'Old pests, back again', grass:['#a6d888','#9cce7e'],
-    act:4, mood:'regrow', levels:[
+    act:4, mood:'regrow', crowd:1.1, levels:[
     { name:'Clover', waves:9, season:'spring', boss:'chunkycat',
       cols:11, rows:17, pts:[[5.5,-0.6],[5.5,2.5],[9.5,2.5],[9.5,6.5],[1.5,6.5],[1.5,10.5],[9.5,10.5],[9.5,14.5],[5.5,14.5],[5.5,16.2]],   // a long wander through a big meadow
       pool:[['slug',1,2.5],['caterpillar',1,2,.5],['aphid',2,2]],
-      intro:'The old pests are back, just ordinary ones now. A Dairy Cow joins the garden: what she leaves behind feeds the soil, and the pests hate the smell.' },
+      intro:'The old pests are back, just ordinary ones now. Good thing the Dairy Cow is still around: what she leaves behind feeds the soil.' },
     { name:'Bees Again', waves:7, season:'summer', boss:'mothqueen',
       pts:[[1.5,-0.6],[1.5,5.5],[3.5,5.5],[3.5,1.5],[5.5,1.5],[5.5,5.5],[7.5,5.5],[7.5,10.5],[2.5,10.5],[2.5,13.2]],   // up and down like a comb
       pool:[['caterpillar',1,2,.5],['mouse',1,2],['snail',3,1.5]],
@@ -188,7 +188,7 @@ export const CHAPTERS = [
       intro:'Someone you know is coming back for one more try at the garden: Old Whiskers.' },
   ]},
   { id:'newgarden', name:'The New Garden', crop:'pumpkin', cropPlural:'pumpkins', pests:'The Blight’s last remnants', grass:['#9cd68a','#92cc80'],
-    act:4, mood:'regrow', levels:[
+    act:4, mood:'regrow', crowd:1.1, levels:[
     { name:'Seedlings Again', season:'spring', boss:'beetleking', mirrorOf:0,   // the very first garden's path, turned around
       pool:[['beetle',1,2],['puddleslug',1,2],['glowslug',3,1.5]],
       intro:'A few glowing pests are still out there. Keep them off the new beds.' },
@@ -229,7 +229,12 @@ LEVELS.forEach(l => { l.lives = l.lives || (l.ch.act>=2 ? 10 : 20); });
 // challenge star per level beaten, while a player with no skills at all still wins most of the time. From Part 2 on the values sit halfway
 // between that tuning and the earlier no-skills tuning, because the full step cost no-skills players too many losses.)
 const HARDER = 1;
-LEVELS.forEach(l => { l.hpMul = +((TOUGHNESS[l.gi] ?? 1+l.gi*.14) * (l.gi>=2 && l.ch.act===1 ? HARDER : 1)).toFixed(3); });
+// Part 4 felt easier than Part 3 in play-testing (Dec 2026): by then players own Supers and lots of skills,
+// and the Cow and Bee Hive are in the tray. Its gardens also send bigger waves (`crowd` above).
+// Extra toughness per Part 4 level, in play order (Rain Garden, Wildflower Meadow, The New Garden).
+const PART4_HARDER = [1.3, 1.5, 1.6,   1, 1.05, 1.05,   1.05, 1, 1.25];
+const p4 = LEVELS.findIndex(l => l.ch.act===4);
+LEVELS.forEach(l => { l.hpMul = +((TOUGHNESS[l.gi] ?? 1+l.gi*.14) * (l.gi>=2 && l.ch.act===1 ? HARDER : 1) * (l.ch.act===4 ? PART4_HARDER[l.gi-p4] ?? 1 : 1)).toFixed(3); });
 // The Endless Garden: opens after the story. Waves never stop; a boss comes every 5th wave.
 // It is not part of LEVELS (so stars, unlocks and "beat every level" ignore it).
 const last = LEVELS[LEVELS.length-1];

@@ -2,6 +2,7 @@
 import { createSave } from '../kit/js/storage.js';
 import { PERKS } from './data/perks.js';
 import { LEVELS } from './data/levels.js';
+import { challengesFor, oldChallengesFor } from './data/challenges.js';
 
 const defaults = () => ({
   v: 2,
@@ -17,6 +18,7 @@ const defaults = () => ({
   skills: {},                                  // defender skills bought with challenge stars: type → { a:steps, b:steps }
   rating: {},                                  // the 'enjoying the game?' question: asks, last, never, done
   chal: {},                                    // challenge stars earned: level index → { challenge id: true }
+  chalV: 2,                                    // which set of challenge goals `chal` refers to (2 = December 2026)
   intros: {},                                  // levels whose intro card was shown
   ended: false,
   endless: { best:0, runs:0 },                 // Endless Garden: best wave cleared, games played                                // the ending has been seen
@@ -35,6 +37,18 @@ function migrate(d, base){
     perks: { ...(d.perks||{}) }, seen: { ...(d.seen||{}) },
     settings: { ...base.settings, ...(d.settings||{}) },
     owned: { ...(d.owned||{}) }, stats: { ...base.stats, ...(d.stats||{}) }, ach: { ...(d.ach||{}) }, diary: { ...(d.diary||{}) }, parts: { ...(d.parts||{}) }, intros: { ...(d.intros||{}) }, chal: { ...(d.chal||{}) }, rating: { ...(d.rating||{}) }, skills: (o => { delete o.ladybug; return o; })(JSON.parse(JSON.stringify(d.skills||{}))),   /* the Ladybug Nest is gone: its skill stars come back */ endless: { ...base.endless, ...(d.endless||{}) }, fold: { ...(d.fold||{}) }, pests: d.pests ? { ...d.pests } : null, adStars: { ...base.adStars, ...(d.adStars||{}) } };
+  // The challenge goals changed in December 2026: a star earned in a slot moves to the new goal in that slot.
+  if (!(d.chalV >= 2)){
+    const moved = {};
+    for (const [gi, got] of Object.entries(out.chal)){ const L = LEVELS[+gi]; if (!L) continue;
+      const was = oldChallengesFor(L), now = challengesFor(L), m = {};
+      was.forEach((id, i) => { if (got[id] && now[i]) m[now[i]] = true; });
+      const n = Object.keys(got).length, room = () => Object.keys(m).length < n;   // never lose or gain a star
+      for (const id of Object.keys(got)) if (room() && now.includes(id)) m[id] = true;   // same goal in a different slot
+      for (const id of now) if (room()) m[id] = true;
+      moved[gi] = m; }
+    out.chal = moved; out.chalV = 2;
+  }
   if (!d.v || d.v < 2){
     // v1 players already know the basics; introduce only defenders they haven't reached.
     out.tutorialDone = out.stars.some(Boolean);

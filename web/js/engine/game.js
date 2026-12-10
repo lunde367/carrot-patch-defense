@@ -24,7 +24,7 @@ export function startLevel(gi, speed=1, bonusSeeds=0, perks=NO_PERKS){
   const maxLives = G.LV.lives + (perks.lives||0);
   if (LV.endless) perks = { ...perks };            // Endless Garden gifts change these numbers during a run
   G.S = { mode:'play', paused:false, seeds:120+gi*15+bonusSeeds+perks.seeds, lives:maxLives, maxLives, perks, wave:0,
-    track:{ kinds:{}, peak:0, maxLv:0, spray:0, fert:0 },                         // what the player did (for challenge stars)
+    track:{ kinds:{}, peak:0, maxLv:0, spray:0, fert:0, sold:0, busy:0, bossFar:0 },                       // what the player did (for challenge stars)
     scorch:[],                                                                    // dead patches the spray leaves behind (Part 2 on)
     eseed:Math.floor(Math.random()*1e9), boons:[], boonOffer:null,                // Endless Garden: weather seed, gifts taken, gifts on offer
     fence:perks.fence, headStartUsed:false,
@@ -159,7 +159,7 @@ const coolBoost = t => { if (!PLANTS.includes(t.type)) return 1; let b=0; for (c
 // Defenders standing beside the trail gum up and work slower until it dries.
 export const SLUDGE_FROM=.2, SLUDGE_SPREAD=.35, SLUDGE_RISE=.9, SLUDGE_DRY=9, SLUDGE_REACH=1.15, SLUDGE_SLOW=.7;
 const gummed = t => { for (const p of G.S.slime) if (Math.hypot(p.x-t.x,p.y-t.y)<=SLUDGE_REACH) return true; return false; };
-// Dairy Cow (Part 4): its pats leave a stinky pile that hurts and slows crawling pests walking through.
+// Dairy Cow (from Carrot Rows): its pats leave a stinky pile that hurts and slows crawling pests walking through.
 export const PILE_TIME=4, PILE_TICK=.5, PILE_SLOW=.7;
 // Bee Hive honey: seeds after each wave cleared.
 export const ROSE_AIR = 2;   // Thorny Rose: double damage to fliers
@@ -198,8 +198,8 @@ export function plantAt(c,r){
   if (T.line) t.dir = bestDir(c, r, rangeOf(t));
   t.cool = !S.heat || watered(t);
   const gift = S.build==='sunflower' ? (sk('sunflower').gift||0) : 0; S.seeds+=gift;   // Early Bloom
-  t.undo={ peak:S.track.peak, head, cost, gift };                                // enough to take the planting back
-  S.towers.push(t); S.track.kinds[t.type]=(S.track.kinds[t.type]||0)+1; S.track.peak=Math.max(S.track.peak, S.towers.length); emit('plant', t); return { ok:true, tower:t };
+  t.undo={ peak:S.track.peak, head, cost, gift, busy:S.track.busy };                                // enough to take the planting back
+  S.towers.push(t); S.track.kinds[t.type]=(S.track.kinds[t.type]||0)+1; S.track.peak=Math.max(S.track.peak, S.towers.length); if (S.active) S.track.busy++; emit('plant', t); return { ok:true, tower:t };
 }
 // Every defender grows to level 3. A defender whose Super skill is owned can grow once more, to its Super form.
 export const maxLvOf = type => sk(type).super ? SUPER_LV : 2;
@@ -208,7 +208,7 @@ export const isSuper = t => t.lv >= SUPER_LV;
 export function upgrade(t){
   const S=G.S; if (!canUpgrade(t)) return false;
   const cost=upCostOf(t); if (S.seeds<cost) return false;
-  S.seeds-=cost; t.spent+=cost; t.lv++; t.hop=1; S.track.maxLv=Math.max(S.track.maxLv, Math.min(2, t.lv));
+  S.seeds-=cost; t.spent+=cost; t.lv++; t.hop=1; S.track.maxLv=Math.max(S.track.maxLv, Math.min(2, t.lv)); if (S.active) S.track.busy++;
   if (t.lv>=SUPER_LV){ puffs(t.x, t.y-.2, 14, 1.6); S.fx.push({k:'superup',x:t.x,y:t.y,life:1.1,max:1.1}); }
   emit('upgrade', t); return true;
 }
@@ -216,12 +216,12 @@ export function upgrade(t){
 export function undoPlant(t){
   const S=G.S; if (!t || !t.undo || !S.towers.includes(t) || t.spent!==t.undo.cost || t.lv!==(t.undo.head?S.perks.headLv:0)) return false;
   S.seeds+=t.spent-(t.undo.gift||0); S.towers=S.towers.filter(x=>x!==t); if (S.sel===t) S.sel=null;
-  S.track.kinds[t.type]--; S.track.peak=t.undo.peak; if (t.undo.head) S.headStartUsed=false;
+  S.track.kinds[t.type]--; S.track.peak=t.undo.peak; S.track.busy=t.undo.busy; if (t.undo.head) S.headStartUsed=false;
   emit('undo', t); return true;
 }
 export function sell(t){
   const S=G.S; if (!t) return 0;
-  const v=Math.floor(t.spent*.7); S.seeds+=v; S.towers=S.towers.filter(x=>x!==t); S.sel=null; emit('sell', v); return v;
+  const v=Math.floor(t.spent*.7); S.seeds+=v; S.towers=S.towers.filter(x=>x!==t); S.sel=null; S.track.sold++; emit('sell', v); return v;
 }
 
 // ---------- the Pesticide Sprayer ----------
@@ -366,23 +366,33 @@ function hitShot(s){
   }
 }
 
-// Super defenders stay powerful, but the garden pushes back a little: pests are 6% tougher for every Super
-// planted in it right now, up to 10 Supers (+60%). The extra counts as each pest arrives.
-export const SUPER_TOUGH = .06, SUPER_TOUGH_MAX = 10;
-export const superToughness = () => 1 + SUPER_TOUGH*Math.min(SUPER_TOUGH_MAX, G.S.towers.filter(t => t.lv>=SUPER_LV).length);
+// Super defenders stay powerful, but the garden pushes back: pests are tougher for every Super planted in
+// it right now, up to 10 Supers. A Super is the same strength on every level while early pests are weak, so
+// the push-back is bigger the earlier the level: 26% per Super on the first level, easing to 6% from
+// Part 4 on. That keeps replays of early levels (for challenge stars) from turning into a walkover.
+// The extra counts as each pest arrives.
+export const SUPER_TOUGH = .06, SUPER_EARLY = .2, SUPER_TOUGH_MAX = 10;
+export const superTough1 = gi => SUPER_TOUGH + SUPER_EARLY*Math.max(0, 1 - gi/27);
+export const superToughness = () => 1 + superTough1(G.LV.gi)*Math.min(SUPER_TOUGH_MAX, G.S.towers.filter(t => t.lv>=SUPER_LV).length);
 
 // A crow pecks a pest and knocks it back up the path: fliers the whole way, crawlers half, bosses much less.
 // A pest that was just knocked back can't be knocked again for a moment, so crows can't hold one forever.
-// The Crow King's big crow carries the first ordinary pest it meets back to the start.
+// The Crow King's big crow carries the first ordinary pest it meets back to the start (each pest only once).
+export const CROW_TIRE = .75;
 function crowHit(s, e){
   const S=G.S, boss=!!ENEMY[e.type].boss;
   damage(e, s.dmg); if (e.dead) return;
-  if (s.big && !s.carried && !boss){ s.carried=true; S.fx.push({k:'carry',x:e.x,y:e.y,life:.7,max:.7});
+  if (s.big && !s.carried && !boss && !e.carried){ s.carried=true; e.carried=true; S.fx.push({k:'carry',x:e.x,y:e.y,life:.7,max:.7});
     e.dist=.35; e.scared=2.6; const [x,y]=pointAt(e.dist, e.lane); e.x=x; e.y=y; puffs(x, y, 6, 1); floatText(e.x, e.y-.35, 'carried off!', '#6a4a8a', 1); emit('carry'); return; }
   if (e.scared>0) return;
   // Bosses are heavy: a crow only nudges them, and they shrug off crows for a while after, so a row of
   // Scarecrows (with Sprinklers slowing them too) can't hold a boss in place forever.
-  e.dist=Math.max(.35, e.dist - s.push*(e.fly?1:.5)*(boss?.3:1)); e.scared=boss?6:2.6;
+  // Slow pests (slugs, snails, sludge) get knocked back less, since every tile costs them so long to win
+  // back, and each crow after the first moves the same pest less (75% of the last push), so a row of
+  // Scarecrows delays a pest but can never pin it in place.
+  const slowPest = Math.min(1, Math.max(.5, ENEMY[e.type].spd/1.1)), tired = Math.pow(CROW_TIRE, e.knocks||0);
+  e.knocks = (e.knocks||0)+1;
+  e.dist=Math.max(.35, e.dist - s.push*(e.fly?1:.5)*(boss?.3:1)*slowPest*tired); e.scared=boss?6:2.6;
   const [x,y]=pointAt(e.dist, e.lane); e.x=x; e.y=y;
 }
 
@@ -407,6 +417,7 @@ export function update(dt){
     let mul=(e.stink>0?PILE_SLOW:1)*(e.slow>0?.5:1)*(e.under?1.3:1)*(S.rain?RAIN_SLOW:1)*(S.dewT && (D.shape==='slug'||D.shape==='snail') ? DEW_SPEED : 1);
     if (D.hopper){ e.jump=Math.sin(e.ph*.9)>.2; mul*=e.jump?2.2:.25; }
     e.dist+=e.spd*mul*dt;
+    if (D.boss) S.track.bossFar=Math.max(S.track.bossFar, e.dist/laneTotal(e.lane));   // how far the boss got (a challenge)
     const [x,y,f]=pointAt(e.dist, e.lane); e.x=x; e.y=y; if (f) e.face=f;
     if (D.rise && !e.under && e.dist-e.trail>=.3){ e.trail=e.dist; if (S.slime.length>=90) S.slime.shift(); S.slime.push({ x, y, life:SLUDGE_DRY, seed:Math.random()*6 }); }
     if (e.dist>=laneTotal(e.lane)){

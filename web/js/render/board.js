@@ -79,7 +79,9 @@ export function rebuild(){
   const line=(w,col)=>{ for (const L of path.lanes){ b.beginPath(); L.pts.forEach(([x,y],i)=>i?b.lineTo(x*s,y*s):b.moveTo(x*s,y*s)); b.strokeStyle=col; b.lineWidth=w*s; b.stroke(); } };
   if (path.flood){   // a dry creek bed: pests only use it when it floods
     const bed=(w,col,dash)=>{ b.beginPath(); path.flood.pts.forEach(([x,y],i)=>i?b.lineTo(x*s,y*s):b.moveTo(x*s,y*s)); b.strokeStyle=col; b.lineWidth=w*s; b.setLineDash(dash||[]); b.stroke(); b.setLineDash([]); };
-    bed(.7,'#8f9a86'); bed(.56,'#c9cdb6'); bed(.1,'#8fc0d6',[s*.3,s*.22]);
+    bed(.7,'#8f9a86'); bed(.56,'#c9cdb6');
+    { const RP=rng(71); for (const sg of path.flood.segs){ const n=Math.max(1, Math.floor(sg.len*.7)); for (let i=0;i<n;i++){ const k=(i+.3+RP()*.4)/n;   // a few still puddles left in the bed
+      ell(b,(sg.x1+(sg.x2-sg.x1)*k+(RP()-.5)*.14)*s,(sg.y1+(sg.y2-sg.y1)*k+(RP()-.5)*.14)*s,s*(.1+RP()*.07),s*(.06+RP()*.04),'#9cc6d8','#7eaac0',1); } } }
     const RB=rng(53); for (const sg of path.flood.segs){ const n=Math.floor(sg.len*4); for (let i=0;i<n;i++){ const k=RB(); ell(b,(sg.x1+(sg.x2-sg.x1)*k+(RB()-.5)*.4)*s,(sg.y1+(sg.y2-sg.y1)*k+(RB()-.5)*.4)*s,s*.05,s*.036,'#a3a892','#7e8572',1); } }
   }
   line(.84,'#b48d5a'); line(.68,'#dcbd8b');
@@ -193,10 +195,7 @@ export function draw(clock){
     ell(g,p.x*s,p.y*s,rr,rr*.86,'rgba(120,92,52,.2)');
     for (let i=0;i<5;i++){ const a=R()*6.28, d=R()*rr*.7; ell(g,p.x*s+Math.cos(a)*d,p.y*s+Math.sin(a)*d,rr*.28,rr*.2,'rgba(96,72,40,.14)'); } }
 
-  if (S.flood && path.flood){   // flash flood: the creek bed runs full
-    const tf=clockReal(), run=(w,col,dash,off)=>{ g.beginPath(); path.flood.pts.forEach(([x,y],i)=>i?g.lineTo(x*s,y*s):g.moveTo(x*s,y*s)); g.strokeStyle=col; g.lineWidth=w*s; g.lineJoin='round'; g.lineCap='round'; g.setLineDash(dash||[]); g.lineDashOffset=off||0; g.stroke(); g.setLineDash([]); };
-    run(.78,'rgba(74,138,176,.9)'); run(.6,'rgba(120,180,214,.9)'); run(.07,'rgba(255,255,255,.75)',[s*.34,s*.5],-tf*s*1.6); run(.05,'rgba(255,255,255,.5)',[s*.2,s*.7],-tf*s*2.3+s*.4);
-  }
+  if (S.flood && path.flood) drawFlood(g, s, clockReal());   // flash flood: the creek bed runs full
   if (S.soft){ g.fillStyle='rgba(70,44,20,.16)'; g.fillRect(0,0,W,(ROWS-1)*s); }   // soft ground: the whole field looks dug over and damp
   if (S.dewT){ const a=1, td=clockReal();   // morning dew: a cool sheen and glinting drops
     g.fillStyle=`rgba(150,205,225,${.24*a})`; g.fillRect(0,0,W,(ROWS-1)*s);
@@ -409,4 +408,47 @@ function lineArea(g, x, y, dir, L, s, alpha){
   g.setLineDash([6,5]); g.strokeStyle='rgba(255,255,255,.85)'; g.lineWidth=2; g.stroke(); g.setLineDash([]);
   g.fillStyle='rgba(255,255,255,.85)'; g.beginPath(); const hx=x1*s, hy=y1*s, a=s*.16;   // an arrowhead at the far end
   g.moveTo(hx+dx*a*.6, hy+dy*a*.6); g.lineTo(hx-dx*a*.5-dy*a, hy-dy*a*.5-dx*a); g.lineTo(hx-dx*a*.5+dy*a, hy-dy*a*.5+dx*a); g.closePath(); g.fill();
+}
+
+// A flash flood: a churning brown-green creek with ripples and foam that drift downstream,
+// soft foamy banks and glints of light, so it reads as running water rather than a road.
+function drawFlood(g, s, t){
+  const F=path.flood, segs=F.segs;
+  const run=(w,col)=>{ g.beginPath(); F.pts.forEach(([x,y],i)=>i?g.lineTo(x*s,y*s):g.moveTo(x*s,y*s)); g.strokeStyle=col; g.lineWidth=w*s; g.lineJoin='round'; g.lineCap='round'; g.stroke(); };
+  run(.86,'rgba(236,244,240,.55)');      // foam along both banks
+  run(.78,'rgba(64,128,160,.95)');       // deep water
+  run(.56,'rgba(94,156,190,.95)');
+  // where along the creek a distance d falls, with the creek's direction there
+  const total=segs.reduce((a,sg)=>a+sg.len,0), at=d=>{ for (const sg of segs){ if (d<=sg.len){ const k=d/sg.len; return [sg.x1+(sg.x2-sg.x1)*k, sg.y1+(sg.y2-sg.y1)*k, (sg.x2-sg.x1)/sg.len, (sg.y2-sg.y1)/sg.len]; } d-=sg.len; } const L=segs[segs.length-1]; return [L.x2,L.y2,(L.x2-L.x1)/L.len,(L.y2-L.y1)/L.len]; };
+  g.save(); g.lineCap='round'; g.lineJoin='round';
+  // the current: wavy streaks that snake downstream instead of straight stripes
+  const wave=(off, amp, k, sp, w, col)=>{ g.beginPath();
+    for (let d=0; d<=total; d+=.12){ const [x,y,dx,dy]=at(d), o=off+amp*Math.sin(d*k - t*sp); (d?g.lineTo:g.moveTo).call(g,(x-dy*o)*s,(y+dx*o)*s); }
+    g.strokeStyle=col; g.lineWidth=w*s; g.stroke(); };
+  wave(0, .07, 2.1, 3.2, .2, 'rgba(130,186,214,.6)');            // the faster, lighter middle
+  wave(-.2, .05, 2.9, 4.1, .035, 'rgba(46,104,138,.35)');         // darker eddies near each bank
+  wave(.2, .05, 2.6, 3.7, .035, 'rgba(46,104,138,.35)');
+  // ripples: little curved crests across the current, carried downstream and wobbling side to side
+  const N=Math.ceil(total*3.2);
+  for (let i=0;i<N;i++){
+    const sp=1.5+(i%5)*.22, d=((i*.731%1)*total + t*sp) % total;
+    if (d<.15 || d>total-.15) continue;
+    const [x,y,dx,dy]=at(d), side=Math.sin(i*2.39)*.22+Math.sin(t*1.7+i)*.04, nx=-dy, ny=dx;
+    const cx=(x+nx*side)*s, cy=(y+ny*side)*s, w=s*(.08+(i%3)*.03), bend=s*.05;
+    const fade=Math.min(1, d/.6, (total-d)/.6);
+    g.strokeStyle=`rgba(232,246,252,${(.35+.25*((i*7)%3)/2)*fade})`; g.lineWidth=Math.max(1, s*.03);
+    g.beginPath(); g.moveTo(cx-nx*w, cy-ny*w); g.quadraticCurveTo(cx+dx*bend, cy+dy*bend, cx+nx*w, cy+ny*w); g.stroke();
+  }
+  // foam flecks bobbing near the banks
+  for (let i=0;i<Math.ceil(total*2);i++){
+    const d=((i*.417%1)*total + t*1.2) % total, [x,y,dx,dy]=at(d), bank=(i%2?1:-1)*(.3+.05*Math.sin(t*3+i));
+    ell(g,(x-dy*bank)*s,(y+dx*bank)*s,s*.035,s*.025,'rgba(244,250,248,.8)');
+  }
+  // glints of sunlight that twinkle in and out
+  for (let i=0;i<Math.ceil(total*1.2);i++){
+    const d=((i*.613%1)*total + t*.9) % total, [x,y,dx,dy]=at(d), tw=Math.max(0, Math.sin(t*2.6+i*1.9));
+    if (tw<.2) continue; const o=Math.sin(i*1.3)*.15;
+    ell(g,(x-dy*o)*s,(y+dx*o)*s,s*.025*tw,s*.025*tw,`rgba(255,255,255,${.75*tw})`);
+  }
+  g.restore();
 }
